@@ -1,0 +1,66 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Build static site
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          PAGES_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npm run build:pages -- "$RUNNER_TEMP/pages-check$PAGES_PATH" "$PAGES_URL" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Verify gameplay before publishing
+        env:
+          PAGES_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          python3 -m http.server --bind 127.0.0.1 3052 --directory "$RUNNER_TEMP/pages-check" &
+          trap 'kill "$!"' EXIT
+          url="http://localhost:3052$PAGES_PATH/"
+          curl --fail --silent --retry 5 --retry-connrefused --output /dev/null "$url"
+          node scripts/pages-audit.mjs "$url"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages-check${{ steps.pages.outputs.base_path }}
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy

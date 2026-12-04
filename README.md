@@ -42,7 +42,18 @@ The server owns the score and round deadline. The essential `ok_player` cookie i
 
 The homepage includes a native, accessible expandable guide with over 1,500 English words. Its content is delivered in the initial HTML to every visitor. English and Chinese help/AI prompts are available through `?lang=en` and `?lang=zh`; game questions and the long reference guide currently remain English. Five local brand icons open public product questions in ChatGPT, Claude, Perplexity, Google AI Mode, and Grok. Opening a provider link does not guarantee its answer or a citation.
 
-## Deploy your own copy
+## Deploy to GitHub Pages
+
+Set the repository's **Settings → Pages → Source** to **GitHub Actions**. The
+`Deploy GitHub Pages` workflow runs on pushes to `main` and can also be run
+from the Actions tab. It builds and tests the site, plays through the seven-round
+game in Chromium, and uploads only the static site artifact.
+
+The Pages edition uses the bundled sample question bank. Scoring, saved dives,
+and logbook entries stay in each browser. Live puzzles, shared score comparisons,
+analytics, and feedback collection are unavailable in this edition.
+
+## Deploy with a Worker
 
 1. Run `npx wrangler login` in your own Cloudflare account.
 2. Create resources: `npx wrangler d1 create YOUR_DATABASE` and `npx wrangler r2 bucket create YOUR_BUCKET`.
